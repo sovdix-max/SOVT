@@ -1,8 +1,8 @@
 
 /* =========================================================
    SOVT TRANSLATOR ENGINE
-   V1.7
-   Local Dictionary + SOVT API + SOVT AI
+   V1.8
+   Language-Aware Dictionary + SOVT API + SOVT AI
 ========================================================= */
 
 class TranslatorEngine {
@@ -27,13 +27,7 @@ class TranslatorEngine {
         this.loading = null;
 
         this.supportedLanguages = [
-            "ar",
-            "en",
-            "zh",
-            "es",
-            "fr",
-            "de",
-            "ja"
+            "ar", "en", "zh", "es", "fr", "de", "ja"
         ];
     }
 
@@ -43,7 +37,13 @@ class TranslatorEngine {
 
     async defaultAuthToken() {
 
-        // Optional custom authentication provider
+        if (
+            window.SOVTFirebase &&
+            typeof window.SOVTFirebase.getIdToken === "function"
+        ) {
+            return await window.SOVTFirebase.getIdToken();
+        }
+
         if (
             window.SOVT_AUTH &&
             typeof window.SOVT_AUTH.getIdToken === "function"
@@ -51,7 +51,6 @@ class TranslatorEngine {
             return await window.SOVT_AUTH.getIdToken();
         }
 
-        // Firebase Compat SDK
         if (
             window.firebase &&
             typeof window.firebase.auth === "function"
@@ -158,6 +157,37 @@ class TranslatorEngine {
     }
 
     /* =====================================================
+       DETECT LANGUAGE
+    ===================================================== */
+
+    detectLanguage(text) {
+
+        if (/[\u0600-\u06FF]/.test(text)) {
+            return "ar";
+        }
+
+        return "en";
+    }
+
+    /* =====================================================
+       CHECK DICTIONARY LANGUAGE SUPPORT
+    ===================================================== */
+
+    canUseDictionary(source, target, text) {
+
+        const actualSource =
+            source === "auto"
+                ? this.detectLanguage(text)
+                : source;
+
+        // القاموس الحالي عربي ↔ إنجليزي فقط.
+        return (
+            (actualSource === "ar" && target === "en") ||
+            (actualSource === "en" && target === "ar")
+        );
+    }
+
+    /* =====================================================
        PARSE TSV
     ===================================================== */
 
@@ -242,6 +272,8 @@ class TranslatorEngine {
 
             if (/[\u0600-\u06FF]/.test(candidate)) {
                 score += 30;
+            } else {
+                score -= 100;
             }
 
         }
@@ -250,6 +282,8 @@ class TranslatorEngine {
 
             if (/^[\x00-\x7F]+$/.test(candidate)) {
                 score += 30;
+            } else {
+                score -= 100;
             }
 
         }
@@ -332,11 +366,9 @@ class TranslatorEngine {
         const token = await this.getAuthToken();
 
         if (!token) {
-
             throw new Error(
                 "LOGIN_REQUIRED: Please sign in to use SOVT AI."
             );
-
         }
 
         const controller = new AbortController();
@@ -399,11 +431,9 @@ class TranslatorEngine {
         } catch (error) {
 
             if (error.name === "AbortError") {
-
                 throw new Error(
                     "SOVT API request timed out."
                 );
-
             }
 
             throw error;
@@ -435,7 +465,6 @@ class TranslatorEngine {
         }
 
         const source = options.source || "auto";
-
         const target = options.target || "en";
 
         try {
@@ -475,36 +504,6 @@ class TranslatorEngine {
 
         }
 
-        /* 1. LOCAL DICTIONARY */
-
-        const localTranslations = this.findExact(text);
-
-        if (localTranslations.length) {
-
-            const best = this.chooseBest(
-                text,
-                localTranslations,
-                { source, target }
-            );
-
-            if (best) {
-
-                return {
-                    success: true,
-                    type: "exact",
-                    translations: [best.translation],
-                    score: best.score,
-                    source: "dictionary",
-                    provider: "SOVT_DICTIONARY",
-                    translationSource: "dictionary",
-                    api: false,
-                    cached: false
-                };
-
-            }
-
-        }
-
         /* CACHE KEY */
 
         const cacheKey = [
@@ -513,7 +512,7 @@ class TranslatorEngine {
             target
         ].join("::");
 
-        /* 2. CACHE */
+        /* 1. CACHE */
 
         if (this.cache.has(cacheKey)) {
 
@@ -525,6 +524,45 @@ class TranslatorEngine {
                 source: "cache"
             };
 
+        }
+
+        /* 2. LOCAL DICTIONARY */
+
+        if (this.canUseDictionary(source, target, text)) {
+
+            const localTranslations = this.findExact(text);
+
+            if (localTranslations.length) {
+
+                const best = this.chooseBest(
+                    text,
+                    localTranslations,
+                    { source, target }
+                );
+
+                if (best) {
+
+                    const result = {
+
+                        success: true,
+                        type: "exact",
+                        translations: [best.translation],
+                        score: best.score,
+
+                        source: "dictionary",
+                        provider: "SOVT_DICTIONARY",
+                        translationSource: "dictionary",
+
+                        api: false,
+                        cached: false
+
+                    };
+
+                    this.cache.set(cacheKey, result);
+
+                    return result;
+                }
+            }
         }
 
         /* 3. SOVT API + SOVT AI */
@@ -584,21 +622,15 @@ class TranslatorEngine {
             return {
 
                 success: false,
-
                 type: "api_error",
-
                 translations: [],
-
                 source: "api",
-
                 api: true,
-
                 error: error.message
 
             };
 
         }
-
     }
 
     /* =====================================================
@@ -640,7 +672,6 @@ const translator = new TranslatorEngine(
 );
 
 window.TranslatorEngine = TranslatorEngine;
-
 window.translator = translator;
 
 /* =========================================================
