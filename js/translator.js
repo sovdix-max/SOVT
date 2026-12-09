@@ -1,22 +1,69 @@
 
 /* =========================================================
    SOVT TRANSLATOR ENGINE
-   V1.6
-   Dictionary + SOVT API + Google + MyMemory
+   V1.7
+   Local Dictionary + SOVT API + SOVT AI
 ========================================================= */
 
 class TranslatorEngine {
 
     constructor(
         dictionaryUrl = "/Data/ITACHI_DICTIONARY.tsv",
-        apiUrl = ""
+        apiUrl = "https://sovt-api.sovdix.workers.dev/api/translate",
+        config = {}
     ) {
         this.dictionaryUrl = dictionaryUrl;
         this.apiUrl = apiUrl;
+
+        this.timeout = config.timeout || 20000;
+
+        this.getAuthToken =
+            config.getAuthToken || this.defaultAuthToken;
+
         this.dictionary = new Map();
         this.cache = new Map();
+
         this.loaded = false;
         this.loading = null;
+
+        this.supportedLanguages = [
+            "ar",
+            "en",
+            "zh",
+            "es",
+            "fr",
+            "de",
+            "ja"
+        ];
+    }
+
+    /* =====================================================
+       FIREBASE AUTH TOKEN
+    ===================================================== */
+
+    async defaultAuthToken() {
+
+        // Optional custom authentication provider
+        if (
+            window.SOVT_AUTH &&
+            typeof window.SOVT_AUTH.getIdToken === "function"
+        ) {
+            return await window.SOVT_AUTH.getIdToken();
+        }
+
+        // Firebase Compat SDK
+        if (
+            window.firebase &&
+            typeof window.firebase.auth === "function"
+        ) {
+            const user = window.firebase.auth().currentUser;
+
+            if (!user) return null;
+
+            return await user.getIdToken();
+        }
+
+        return null;
     }
 
     /* =====================================================
@@ -30,19 +77,24 @@ class TranslatorEngine {
         if (this.loading) return this.loading;
 
         this.loading = (async () => {
+
             try {
+
                 const response = await fetch(
                     this.dictionaryUrl,
                     { cache: "no-cache" }
                 );
 
                 if (!response.ok) {
-                    throw new Error("Failed to load dictionary.");
+                    throw new Error(
+                        "Failed to load SOVT dictionary."
+                    );
                 }
 
                 const text = await response.text();
 
                 this.parseTSV(text);
+
                 this.loaded = true;
 
                 console.log(
@@ -53,8 +105,11 @@ class TranslatorEngine {
                 return true;
 
             } finally {
+
                 this.loading = null;
+
             }
+
         })();
 
         return this.loading;
@@ -145,6 +200,7 @@ class TranslatorEngine {
     findExact(text) {
 
         const key = this.normalize(text);
+
         const results = this.dictionary.get(key);
 
         if (!results) return [];
@@ -159,6 +215,7 @@ class TranslatorEngine {
     scoreTranslation(original, candidate, options = {}) {
 
         const originalNormalized = this.normalize(original);
+
         const candidateNormalized = this.normalize(candidate);
 
         let score = 0;
@@ -182,15 +239,19 @@ class TranslatorEngine {
         score += Math.min(candidateWords.length * 10, 100);
 
         if (options.target === "ar") {
+
             if (/[\u0600-\u06FF]/.test(candidate)) {
                 score += 30;
             }
+
         }
 
         if (options.target === "en") {
+
             if (/^[\x00-\x7F]+$/.test(candidate)) {
                 score += 30;
             }
+
         }
 
         return score;
@@ -202,17 +263,23 @@ class TranslatorEngine {
 
     chooseBest(original, translations, options = {}) {
 
-        if (!Array.isArray(translations) || !translations.length) {
+        if (
+            !Array.isArray(translations) ||
+            !translations.length
+        ) {
             return null;
         }
 
         const scored = translations.map(translation => ({
+
             translation,
+
             score: this.scoreTranslation(
                 original,
                 translation,
                 options
             )
+
         }));
 
         scored.sort((a, b) => b.score - a.score);
@@ -221,154 +288,131 @@ class TranslatorEngine {
     }
 
     /* =====================================================
-       OPTIONAL SOVT API
-       apiUrl must be a complete endpoint URL.
+       LANGUAGE VALIDATION
+    ===================================================== */
+
+    validateLanguages(source, target) {
+
+        if (
+            source !== "auto" &&
+            !this.supportedLanguages.includes(source)
+        ) {
+            throw new Error(
+                "Unsupported source language: " + source
+            );
+        }
+
+        if (!this.supportedLanguages.includes(target)) {
+            throw new Error(
+                "Unsupported target language: " + target
+            );
+        }
+
+        if (source === target) {
+            throw new Error(
+                "Source and target languages are identical."
+            );
+        }
+
+        return true;
+    }
+
+    /* =====================================================
+       SOVT API TRANSLATION
     ===================================================== */
 
     async apiTranslate(text, source, target) {
 
         if (!this.apiUrl) {
-            throw new Error("SOVT API URL is not configured.");
-        }
-
-        const response = await fetch(this.apiUrl, {
-            method: "POST",
-            headers: {
-                "Content-Type": "application/json"
-            },
-            body: JSON.stringify({
-                text,
-                source,
-                target
-            })
-        });
-
-        if (!response.ok) {
-            throw new Error("SOVT API request failed.");
-        }
-
-        const data = await response.json();
-
-        if (
-            !data ||
-            !data.success ||
-            typeof data.translation !== "string" ||
-            !data.translation.trim()
-        ) {
             throw new Error(
-                data?.error || "Invalid SOVT API response."
+                "SOVT API URL is not configured."
             );
         }
 
-        return data;
-    }
+        const token = await this.getAuthToken();
 
-    /* =====================================================
-       LANGUAGE DETECTION FOR MYMEMORY
-    ===================================================== */
+        if (!token) {
 
-    detectLanguage(text) {
+            throw new Error(
+                "LOGIN_REQUIRED: Please sign in to use SOVT AI."
+            );
 
-        if (/[\u0600-\u06FF]/.test(text)) {
-            return "ar";
         }
 
-        return "en";
-    }
+        const controller = new AbortController();
 
-    /* =====================================================
-       GOOGLE TRANSLATE
-    ===================================================== */
+        const timeoutId = setTimeout(
+            () => controller.abort(),
+            this.timeout
+        );
 
-    async googleTranslate(
-        text,
-        source = "auto",
-        target = "en"
-    ) {
+        try {
 
-        const url =
-            "https://translate.googleapis.com/" +
-            "translate_a/single" +
-            "?client=gtx" +
-            "&sl=" + encodeURIComponent(source) +
-            "&tl=" + encodeURIComponent(target) +
-            "&dt=t" +
-            "&q=" + encodeURIComponent(text);
+            const response = await fetch(this.apiUrl, {
 
-        const response = await fetch(url);
+                method: "POST",
 
-        if (!response.ok) {
-            throw new Error("Google translation failed.");
+                headers: {
+                    "Content-Type": "application/json",
+                    "Authorization": "Bearer " + token
+                },
+
+                body: JSON.stringify({
+                    text,
+                    source,
+                    target
+                }),
+
+                signal: controller.signal
+
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+
+                throw new Error(
+                    data?.error ||
+                    data?.message ||
+                    "SOVT API request failed: " + response.status
+                );
+
+            }
+
+            if (
+                !data ||
+                data.success !== true ||
+                typeof data.translation !== "string" ||
+                !data.translation.trim()
+            ) {
+
+                throw new Error(
+                    data?.error ||
+                    data?.message ||
+                    "Invalid SOVT API response."
+                );
+
+            }
+
+            return data;
+
+        } catch (error) {
+
+            if (error.name === "AbortError") {
+
+                throw new Error(
+                    "SOVT API request timed out."
+                );
+
+            }
+
+            throw error;
+
+        } finally {
+
+            clearTimeout(timeoutId);
+
         }
-
-        const data = await response.json();
-
-        if (!Array.isArray(data) || !Array.isArray(data[0])) {
-            throw new Error("Invalid Google response.");
-        }
-
-        const translation = data[0]
-            .map(part => part[0] || "")
-            .join("")
-            .trim();
-
-        if (!translation) {
-            throw new Error("Google returned an empty translation.");
-        }
-
-        return translation;
-    }
-
-    /* =====================================================
-       MYMEMORY BACKUP
-    ===================================================== */
-
-    async myMemoryTranslate(
-        text,
-        source = "auto",
-        target = "en"
-    ) {
-
-        const detectedSource =
-            source === "auto"
-                ? this.detectLanguage(text)
-                : source;
-
-        if (detectedSource === target) {
-            throw new Error("Source and target languages are identical.");
-        }
-
-        const url =
-            "https://api.mymemory.translated.net/get" +
-            "?q=" + encodeURIComponent(text) +
-            "&langpair=" +
-            encodeURIComponent(detectedSource + "|" + target);
-
-        const response = await fetch(url);
-
-        if (!response.ok) {
-            throw new Error("MyMemory request failed.");
-        }
-
-        const data = await response.json();
-
-        if (
-            !data ||
-            data.responseStatus !== 200 ||
-            !data.responseData ||
-            typeof data.responseData.translatedText !== "string"
-        ) {
-            throw new Error("Invalid MyMemory response.");
-        }
-
-        const translation =
-            data.responseData.translatedText.trim();
-
-        if (!translation) {
-            throw new Error("MyMemory returned an empty translation.");
-        }
-
-        return translation;
     }
 
     /* =====================================================
@@ -377,21 +421,50 @@ class TranslatorEngine {
 
     async translate(text, options = {}) {
 
-        if (typeof text !== "string" || !text.trim()) {
+        if (
+            typeof text !== "string" ||
+            !text.trim()
+        ) {
+
             return {
                 success: false,
                 type: "invalid_input",
                 translations: []
             };
+
         }
 
         const source = options.source || "auto";
+
         const target = options.target || "en";
 
         try {
-            await this.load();
+
+            this.validateLanguages(source, target);
+
         } catch (error) {
-            console.error("SOVT Dictionary Error:", error);
+
+            return {
+                success: false,
+                type: "invalid_language",
+                translations: [],
+                error: error.message
+            };
+
+        }
+
+        /* LOAD DICTIONARY */
+
+        try {
+
+            await this.load();
+
+        } catch (error) {
+
+            console.error(
+                "SOVT Dictionary Error:",
+                error
+            );
 
             return {
                 success: false,
@@ -399,6 +472,7 @@ class TranslatorEngine {
                 translations: [],
                 error: error.message
             };
+
         }
 
         /* 1. LOCAL DICTIONARY */
@@ -414,18 +488,24 @@ class TranslatorEngine {
             );
 
             if (best) {
+
                 return {
                     success: true,
                     type: "exact",
                     translations: [best.translation],
                     score: best.score,
                     source: "dictionary",
-                    api: false
+                    provider: "SOVT_DICTIONARY",
+                    translationSource: "dictionary",
+                    api: false,
+                    cached: false
                 };
+
             }
+
         }
 
-        /* CACHE */
+        /* CACHE KEY */
 
         const cacheKey = [
             this.normalize(text),
@@ -433,107 +513,103 @@ class TranslatorEngine {
             target
         ].join("::");
 
+        /* 2. CACHE */
+
         if (this.cache.has(cacheKey)) {
+
+            const cached = this.cache.get(cacheKey);
+
             return {
-                success: true,
-                type: "external",
-                translations: [this.cache.get(cacheKey)],
-                source: "cache",
+                ...cached,
                 cached: true,
-                api: false
+                source: "cache"
             };
+
         }
 
-        /* 2. OPTIONAL SOVT API */
-
-        if (this.apiUrl) {
-            try {
-                const apiResult = await this.apiTranslate(
-                    text,
-                    source,
-                    target
-                );
-
-                const translation = apiResult.translation.trim();
-
-                if (apiResult.type === "exact") {
-                    return {
-                        success: true,
-                        type: "exact",
-                        translations: [translation],
-                        source: "api",
-                        api: true
-                    };
-                }
-
-                this.cache.set(cacheKey, translation);
-
-                return {
-                    success: true,
-                    type: "external",
-                    translations: [translation],
-                    source: "api",
-                    cached: apiResult.cached === true,
-                    api: true
-                };
-
-            } catch (error) {
-                console.warn("SOVT API unavailable:", error);
-            }
-        }
-
-        /* 3. GOOGLE TRANSLATE */
+        /* 3. SOVT API + SOVT AI */
 
         try {
-            const translation = await this.googleTranslate(
+
+            const apiResult = await this.apiTranslate(
                 text,
                 source,
                 target
             );
 
-            this.cache.set(cacheKey, translation);
+            const translation = apiResult.translation.trim();
 
-            return {
+            const result = {
+
                 success: true,
-                type: "external",
+
+                type:
+                    apiResult.type === "exact"
+                        ? "exact"
+                        : "external",
+
                 translations: [translation],
-                source: "google",
-                api: false
+
+                source: "api",
+
+                provider:
+                    apiResult.provider || "SOVT_API",
+
+                translationSource:
+                    apiResult.translationSource ||
+                    apiResult.provider ||
+                    "api",
+
+                validation: apiResult.validation || null,
+
+                dictionary: apiResult.dictionary || null,
+
+                api: true,
+
+                cached: apiResult.cached === true
+
             };
 
+            this.cache.set(cacheKey, result);
+
+            return result;
+
         } catch (error) {
-            console.warn("Google Translate unavailable:", error);
-        }
 
-        /* 4. MYMEMORY BACKUP */
-
-        try {
-            const translation = await this.myMemoryTranslate(
-                text,
-                source,
-                target
+            console.error(
+                "SOVT API Translation Error:",
+                error
             );
 
-            this.cache.set(cacheKey, translation);
-
             return {
-                success: true,
-                type: "external",
-                translations: [translation],
-                source: "mymemory",
-                api: false
-            };
 
-        } catch (error) {
-            console.error("External translation failed:", error);
-
-            return {
                 success: false,
-                type: "external_error",
+
+                type: "api_error",
+
                 translations: [],
+
+                source: "api",
+
+                api: true,
+
                 error: error.message
+
             };
+
         }
+
+    }
+
+    /* =====================================================
+       CLEAR CACHE
+    ===================================================== */
+
+    clearCache() {
+
+        this.cache.clear();
+
+        return true;
     }
 
     /* =====================================================
@@ -541,8 +617,10 @@ class TranslatorEngine {
     ===================================================== */
 
     getSize() {
+
         return this.dictionary.size;
     }
+
 }
 
 /* =========================================================
@@ -550,11 +628,19 @@ class TranslatorEngine {
 ========================================================= */
 
 const translator = new TranslatorEngine(
+
     "/Data/ITACHI_DICTIONARY.tsv",
-    ""
+
+    "https://sovt-api.sovdix.workers.dev/api/translate",
+
+    {
+        timeout: 20000
+    }
+
 );
 
 window.TranslatorEngine = TranslatorEngine;
+
 window.translator = translator;
 
 /* =========================================================
@@ -563,20 +649,40 @@ window.translator = translator;
 
 document.addEventListener(
     "DOMContentLoaded",
+
     async function () {
 
         try {
+
             await translator.load();
 
-            console.log("SOVT Translator Ready.");
+            console.log(
+                "SOVT Translator Ready."
+            );
 
             console.log(
                 "Dictionary entries:",
                 translator.getSize()
             );
 
+            console.log(
+                "SOVT API:",
+                translator.apiUrl
+            );
+
+            console.log(
+                "Supported AI Languages:",
+                translator.supportedLanguages
+            );
+
         } catch (error) {
-            console.error("SOVT startup error:", error);
+
+            console.error(
+                "SOVT startup error:",
+                error
+            );
+
         }
+
     }
 );
