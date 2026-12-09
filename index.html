@@ -1,24 +1,14 @@
+```html
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 
 <head>
-
     <meta charset="UTF-8">
-
-    <meta
-        name="viewport"
-        content="width=device-width, initial-scale=1.0"
-    >
-
-    <link
-        rel="stylesheet"
-        href="animations.css"
-    >
-
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="stylesheet" href="animations.css">
     <title>SOVT</title>
 
     <style>
-
         * {
             box-sizing: border-box;
         }
@@ -79,23 +69,37 @@
         }
 
         .login-button {
-            padding: 9px 16px;
+            min-width: 44px;
+            min-height: 44px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 4px;
             border: 1px solid #5c0b0b;
-            border-radius: 10px;
+            border-radius: 50%;
             background: #8b0000;
             color: white;
-            font-size: 14px;
-            font-weight: bold;
             cursor: pointer;
             transition: .18s ease;
+            overflow: hidden;
         }
 
         .login-button:hover {
             background: #b00000;
+            transform: scale(1.04);
         }
 
         .login-button:active {
             transform: scale(.96);
+        }
+
+        .account-avatar {
+            width: 38px;
+            height: 38px;
+            display: block;
+            border-radius: 50%;
+            object-fit: cover;
+            background: #171717;
         }
 
         .menu-button {
@@ -145,19 +149,13 @@
             max-width: 88vw;
             height: 100vh;
             padding: 20px;
-            background: linear-gradient(
-                180deg,
-                #090909 0%,
-                #050505 100%
-            );
+            background: linear-gradient(180deg, #090909 0%, #050505 100%);
             border-left: 1px solid #5a0b0b;
             box-shadow:
                 -15px 0 45px rgba(0,0,0,.65),
                 -2px 0 25px rgba(100,0,0,.12);
             transform: translateX(105%);
-            transition:
-                transform .28s
-                cubic-bezier(.2,.8,.2,1);
+            transition: transform .28s cubic-bezier(.2,.8,.2,1);
             z-index: 100;
             overflow-y: auto;
         }
@@ -369,6 +367,7 @@
             color: white;
             font-size: 20px;
             cursor: pointer;
+            flex-shrink: 0;
         }
 
         .swap:hover {
@@ -386,15 +385,49 @@
             font-weight: bold;
             cursor: pointer;
             margin-bottom: 25px;
+            transition: .18s ease;
         }
 
         .translate-btn:hover {
             background: #b00000;
         }
 
-        .result-title {
+        .translate-btn:disabled {
+            opacity: .6;
+            cursor: not-allowed;
+        }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
             margin-bottom: 10px;
+        }
+
+        .result-title {
             font-weight: bold;
+        }
+
+        .copy-button {
+            padding: 8px 13px;
+            border: 1px solid #501010;
+            border-radius: 9px;
+            background: #160707;
+            color: white;
+            font-size: 13px;
+            cursor: pointer;
+            transition: .18s ease;
+        }
+
+        .copy-button:hover:not(:disabled) {
+            background: #300909;
+            border-color: #8b0000;
+        }
+
+        .copy-button:disabled {
+            opacity: .4;
+            cursor: not-allowed;
         }
 
         .result {
@@ -406,16 +439,18 @@
             border: 1px solid #401010;
             font-size: 17px;
             white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            line-height: 1.7;
         }
 
         .status {
             text-align: center;
             margin-top: 15px;
             color: #aa8888;
+            font-size: 13px;
         }
 
         @media (max-width: 600px) {
-
             header {
                 padding: 0 10px;
             }
@@ -430,8 +465,13 @@
             }
 
             .login-button {
-                padding: 8px 10px;
-                font-size: 12px;
+                min-width: 40px;
+                min-height: 40px;
+            }
+
+            .account-avatar {
+                width: 34px;
+                height: 34px;
             }
 
             .menu-button {
@@ -459,44 +499,32 @@
             .side-menu {
                 width: 290px;
             }
-
         }
-
     </style>
-
 </head>
 
 <body>
 
 <header>
-
     <div class="brand">
-
-        <div
-            class="itachi-logo"
-            title="ITACHI UCHIHA"
-        >
-
+        <div class="itachi-logo" title="SOVT">
             <img
                 src="images/itachi_logo.png"
-                alt="ITACHI UCHIHA"
+                alt="SOVT"
             >
-
         </div>
 
-        <div class="logo">
-            SOVT
-        </div>
-
+        <div class="logo">SOVT</div>
     </div>
 
     <div class="header-actions">
-
         <button
             id="loginButton"
             class="login-button"
             type="button"
             onclick="goToLogin()"
+            aria-label="تسجيل الدخول"
+            title="تسجيل الدخول"
         >
             تسجيل الدخول
         </button>
@@ -507,7 +535,6 @@
             onclick="openMenu()"
             aria-label="فتح القائمة"
         >
-
             <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -515,17 +542,12 @@
                 stroke-width="2"
                 stroke-linecap="round"
             >
-
                 <line x1="4" y1="6" x2="20" y2="6" />
                 <line x1="4" y1="12" x2="20" y2="12" />
                 <line x1="4" y1="18" x2="20" y2="18" />
-
             </svg>
-
         </button>
-
     </div>
-
 </header>
 
 <div
@@ -534,36 +556,20 @@
     onclick="closeMenu()"
 ></div>
 
-<aside
-    id="sideMenu"
-    class="side-menu"
->
-
+<aside id="sideMenu" class="side-menu">
     <div class="menu-header">
-
         <div class="menu-brand">
-
             <div class="menu-brand-logo">
-
                 <img
                     src="images/itachi_logo.png"
-                    alt="ITACHI UCHIHA"
+                    alt="SOVT"
                 >
-
             </div>
 
             <div>
-
-                <div class="menu-title">
-                    SOVT
-                </div>
-
-                <div class="menu-subtitle">
-                    ITACHI ARABIC
-                </div>
-
+                <div class="menu-title">SOVT</div>
+                <div class="menu-subtitle">AI Translator</div>
             </div>
-
         </div>
 
         <button
@@ -572,7 +578,6 @@
             onclick="closeMenu()"
             aria-label="إغلاق القائمة"
         >
-
             <svg
                 viewBox="0 0 24 24"
                 fill="none"
@@ -580,18 +585,13 @@
                 stroke-width="2"
                 stroke-linecap="round"
             >
-
                 <line x1="6" y1="6" x2="18" y2="18" />
                 <line x1="18" y1="6" x2="6" y2="18" />
-
             </svg>
-
         </button>
-
     </div>
 
     <div class="menu-links">
-
         <button
             class="menu-link"
             type="button"
@@ -651,18 +651,12 @@
         </button>
 
         <div class="menu-separator"></div>
-
         <div id="authArea"></div>
-
     </div>
-
 </aside>
 
 <div class="container">
-
-    <h1>
-        ترجمة النص
-    </h1>
+    <h1>ترجمة النص</h1>
 
     <textarea
         id="text"
@@ -670,42 +664,39 @@
     ></textarea>
 
     <div class="languages">
-
-        <select id="source">
-
-            <option value="ar">
-                العربية
-            </option>
-
-            <option value="en">
-                English
-            </option>
-
+        <select id="source" aria-label="لغة النص الأصلي">
+            <option value="ar">العربية</option>
+            <option value="en">English</option>
+            <option value="zh">中文 - Chinese</option>
+            <option value="es">Español - Spanish</option>
+            <option value="fr">Français - French</option>
+            <option value="de">Deutsch - German</option>
+            <option value="ja">日本語 - Japanese</option>
         </select>
 
         <button
             class="swap"
             type="button"
             onclick="swapLanguages()"
+            aria-label="تبديل اللغات"
+            title="تبديل اللغات"
         >
             ⇄
         </button>
 
-        <select id="target">
-
-            <option value="en">
-                English
-            </option>
-
-            <option value="ar">
-                العربية
-            </option>
-
+        <select id="target" aria-label="لغة الترجمة">
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+            <option value="zh">中文 - Chinese</option>
+            <option value="es">Español - Spanish</option>
+            <option value="fr">Français - French</option>
+            <option value="de">Deutsch - German</option>
+            <option value="ja">日本語 - Japanese</option>
         </select>
-
     </div>
 
     <button
+        id="translateButton"
         class="translate-btn"
         type="button"
         onclick="translateText()"
@@ -713,340 +704,260 @@
         ترجمة
     </button>
 
-    <div class="result-title">
-        النتيجة
+    <div class="result-header">
+        <div class="result-title">النتيجة</div>
+
+        <button
+            id="copyButton"
+            class="copy-button"
+            type="button"
+            onclick="copyTranslation()"
+            disabled
+        >
+            نسخ الترجمة
+        </button>
     </div>
 
-    <div
-        id="result"
-        class="result"
-    >
-        ستظهر الترجمة هنا...
-    </div>
-
-    <div
-        id="status"
-        class="status"
-    ></div>
-
+    <div id="result" class="result">ستظهر الترجمة هنا...</div>
+    <div id="status" class="status"></div>
 </div>
 
 <script>
+/* =========================================================
+   SOVT NAVIGATION
+========================================================= */
 
 function goTo(page) {
-
     window.location.href = page;
-
 }
-
 
 function goToLogin() {
-
     window.location.href = "login.html";
-
 }
-
 
 function goToRegister() {
-
     window.location.href = "register.html";
-
 }
-
 
 function openMenu() {
-
-    const menu =
-        document.getElementById("sideMenu");
-
-    const overlay =
-        document.getElementById("menuOverlay");
-
-    if (menu) {
-        menu.classList.add("open");
-    }
-
-    if (overlay) {
-        overlay.classList.add("open");
-    }
-
+    document.getElementById("sideMenu")?.classList.add("open");
+    document.getElementById("menuOverlay")?.classList.add("open");
 }
-
 
 function closeMenu() {
-
-    const menu =
-        document.getElementById("sideMenu");
-
-    const overlay =
-        document.getElementById("menuOverlay");
-
-    if (menu) {
-        menu.classList.remove("open");
-    }
-
-    if (overlay) {
-        overlay.classList.remove("open");
-    }
-
+    document.getElementById("sideMenu")?.classList.remove("open");
+    document.getElementById("menuOverlay")?.classList.remove("open");
 }
 
+
+/* =========================================================
+   AUTHENTICATION
+========================================================= */
 
 function isLoggedIn() {
-
-    return (
-        localStorage.getItem(
-            "itachi_logged_in"
-        ) === "true"
-    );
-
+    return localStorage.getItem("itachi_logged_in") === "true";
 }
 
+function getCurrentSOVTUser() {
+    try {
+        if (
+            window.SOVTFirebase &&
+            window.SOVTFirebase.currentUser
+        ) {
+            return window.SOVTFirebase.currentUser;
+        }
+
+        if (
+            window.SOVTFirebase &&
+            typeof window.SOVTFirebase.getCurrentUser === "function"
+        ) {
+            return window.SOVTFirebase.getCurrentUser();
+        }
+
+        if (
+            window.firebase &&
+            typeof window.firebase.auth === "function"
+        ) {
+            return window.firebase.auth().currentUser;
+        }
+    } catch (error) {
+        console.warn("SOVT user lookup:", error);
+    }
+
+    return null;
+}
+
+function getDefaultAvatar() {
+    return "data:image/svg+xml," + encodeURIComponent(`
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+            <rect width="100" height="100" rx="50" fill="#171717"/>
+            <circle cx="50" cy="37" r="19" fill="#777"/>
+            <path d="M15 96c2-23 16-35 35-35s33 12 35 35" fill="#777"/>
+        </svg>
+    `);
+}
+
+function updateAccountButton() {
+    const loginButton = document.getElementById("loginButton");
+
+    if (!loginButton) return;
+
+    if (!isLoggedIn()) {
+        loginButton.textContent = "تسجيل الدخول";
+        loginButton.title = "تسجيل الدخول";
+        loginButton.setAttribute("aria-label", "تسجيل الدخول");
+        loginButton.onclick = goToLogin;
+        return;
+    }
+
+    const user = getCurrentSOVTUser();
+    const photoURL = user?.photoURL || user?.photoUrl || "";
+
+    loginButton.innerHTML = "";
+
+    const avatar = document.createElement("img");
+    avatar.className = "account-avatar";
+    avatar.alt = "صورة الحساب";
+    avatar.src = photoURL || getDefaultAvatar();
+
+    avatar.onerror = function () {
+        this.onerror = null;
+        this.src = getDefaultAvatar();
+    };
+
+    loginButton.appendChild(avatar);
+
+    loginButton.title = "الملف الشخصي";
+    loginButton.setAttribute("aria-label", "الملف الشخصي");
+
+    loginButton.onclick = function () {
+        window.location.href = "profile.html";
+    };
+}
 
 function protectedPage(page) {
-
     if (isLoggedIn()) {
-
         window.location.href = page;
-
         return;
-
     }
 
     showAuthMessage();
-
 }
 
-
 function showAuthMessage() {
+    const authArea = document.getElementById("authArea");
 
-    const authArea =
-        document.getElementById("authArea");
-
-    if (!authArea) {
-        return;
-    }
+    if (!authArea) return;
 
     authArea.innerHTML = `
-
         <p class="auth-message">
-            عليك تسجيل الدخول أو إنشاء
-            حساب أولًا للوصول إلى هذه الصفحة.
+            عليك تسجيل الدخول أو إنشاء حساب أولًا للوصول إلى هذه الصفحة.
         </p>
 
-        <button
-            class="auth-button"
-            type="button"
-            onclick="goToLogin()"
-        >
+        <button class="auth-button" type="button" onclick="goToLogin()">
             تسجيل الدخول
         </button>
 
-        <button
-            class="auth-button register-button"
-            type="button"
-            onclick="goToRegister()"
-        >
+        <button class="auth-button register-button" type="button" onclick="goToRegister()">
             إنشاء حساب
         </button>
-
     `;
-
 }
 
-
 function buildAuthMenu() {
+    const authArea = document.getElementById("authArea");
+    const apiMenuButton = document.getElementById("apiMenuButton");
 
-    const authArea =
-        document.getElementById("authArea");
+    updateAccountButton();
 
-    const loginButton =
-        document.getElementById("loginButton");
-
-    const apiMenuButton =
-        document.getElementById("apiMenuButton");
-
-    if (!authArea || !loginButton) {
-        return;
-    }
+    if (!authArea) return;
 
     if (isLoggedIn()) {
-
         if (apiMenuButton) {
-
             apiMenuButton.style.display = "flex";
-
         }
 
-        loginButton.textContent = "حسابي";
-
-        loginButton.onclick = function () {
-
-            window.location.href =
-                "profile.html";
-
-        };
-
         authArea.innerHTML = `
-
-            <button
-                class="menu-link"
-                type="button"
-                onclick="goTo('dashboard.html')"
-            >
-                <span>
-                    لوحة التحكم
-                </span>
+            <button class="menu-link" type="button" onclick="goTo('dashboard.html')">
+                <span>لوحة التحكم</span>
             </button>
 
-            <button
-                class="menu-link"
-                type="button"
-                onclick="logout()"
-            >
-                <span>
-                    تسجيل الخروج
-                </span>
+            <button class="menu-link" type="button" onclick="logout()">
+                <span>تسجيل الخروج</span>
             </button>
-
         `;
-
     } else {
-
         if (apiMenuButton) {
-
             apiMenuButton.style.display = "none";
-
         }
 
-        loginButton.textContent =
-            "تسجيل الدخول";
-
-        loginButton.onclick =
-            goToLogin;
-
         authArea.innerHTML = `
-
             <p class="auth-message">
-                سجّل الدخول أو أنشئ حسابًا
-                للوصول إلى حسابك.
+                سجّل الدخول أو أنشئ حسابًا للوصول إلى حسابك.
             </p>
 
-            <button
-                class="auth-button"
-                type="button"
-                onclick="goToLogin()"
-            >
+            <button class="auth-button" type="button" onclick="goToLogin()">
                 تسجيل الدخول
             </button>
 
-            <button
-                class="auth-button register-button"
-                type="button"
-                onclick="goToRegister()"
-            >
+            <button class="auth-button register-button" type="button" onclick="goToRegister()">
                 إنشاء حساب
             </button>
-
         `;
-
     }
-
 }
 
-
 async function logout() {
-
     try {
-
         if (
             window.SOVTFirebase &&
             typeof window.SOVTFirebase.logout === "function"
         ) {
-
             await window.SOVTFirebase.logout();
-
         } else {
-
-            localStorage.removeItem(
-                "itachi_logged_in"
-            );
-
+            localStorage.removeItem("itachi_logged_in");
         }
-
     } catch (error) {
-
-        console.error(
-            "SOVT Logout Error:",
-            error
-        );
-
-        localStorage.removeItem(
-            "itachi_logged_in"
-        );
-
+        console.error("SOVT Logout Error:", error);
+        localStorage.removeItem("itachi_logged_in");
     }
 
-    window.location.href =
-        "index.html";
-
+    window.location.href = "index.html";
 }
 
 
+/* =========================================================
+   LANGUAGE CONTROLS
+========================================================= */
+
 function swapLanguages() {
+    const source = document.getElementById("source");
+    const target = document.getElementById("target");
 
-    const source =
-        document.getElementById("source");
+    if (!source || !target) return;
 
-    const target =
-        document.getElementById("target");
-
-    if (!source || !target) {
-        return;
-    }
-
-    const oldSource =
-        source.value;
-
-    source.value =
-        target.value;
-
-    target.value =
-        oldSource;
-
+    const oldSource = source.value;
+    source.value = target.value;
+    target.value = oldSource;
 }
 
 
 /* =========================================================
    SOVT ROBOT INTERFACE
-   الواجهة التي سيستخدمها الروبوت مستقبلًا
 ========================================================= */
 
-async function sovtTranslate(
-    text,
-    source = "auto",
-    target = "en"
-) {
-
+async function sovtTranslate(text, source = "auto", target = "en") {
     if (
         !window.translator ||
         typeof window.translator.translate !== "function"
     ) {
-
-        throw new Error(
-            "SOVT Translator Engine is not loaded."
-        );
-
+        throw new Error("SOVT Translator Engine is not loaded.");
     }
 
-    return await window.translator.translate(
-        text,
-        {
-            source: source,
-            target: target
-        }
-    );
-
+    return await window.translator.translate(text, {
+        source: source,
+        target: target
+    });
 }
 
 
@@ -1055,68 +966,152 @@ async function sovtTranslate(
 ========================================================= */
 
 window.SOVT = {
-
-    translate: async function (
-        text,
-        source = "auto",
-        target = "en"
-    ) {
-
+    translate: async function (text, source = "auto", target = "en") {
         if (
             typeof text !== "string" ||
             !text.trim()
         ) {
-
             return {
                 success: false,
                 type: "invalid_input",
                 translations: []
             };
-
         }
 
-        return await sovtTranslate(
-            text,
-            source,
-            target
-        );
-
+        return await sovtTranslate(text, source, target);
     },
-
 
     engine: function () {
-
         return window.translator || null;
-
     },
 
-
     dictionary: function () {
-
         if (
             !window.translator ||
             typeof window.translator.getSize !== "function"
         ) {
-
             return 0;
-
         }
 
         return window.translator.getSize();
-
     },
 
-
     ready: function () {
-
         return !!(
             window.translator &&
             typeof window.translator.translate === "function"
         );
+    }
+};
 
+
+/* =========================================================
+   TRANSLATION RESULT HELPERS
+========================================================= */
+
+function getTranslationText(data) {
+    if (!data) return "";
+
+    if (typeof data.translation === "string") {
+        return data.translation;
     }
 
-};
+    if (typeof data.text === "string" && data.success) {
+        return data.text;
+    }
+
+    if (Array.isArray(data.translations)) {
+        return data.translations
+            .map(function (item) {
+                if (typeof item === "string") {
+                    return item;
+                }
+
+                if (item && Array.isArray(item.translations)) {
+                    return item.translations.join(" / ");
+                }
+
+                if (item && typeof item.translation === "string") {
+                    return item.translation;
+                }
+
+                return "";
+            })
+            .filter(Boolean)
+            .join(" / ");
+    }
+
+    return "";
+}
+
+function setCopyEnabled(enabled) {
+    const copyButton = document.getElementById("copyButton");
+
+    if (copyButton) {
+        copyButton.disabled = !enabled;
+    }
+}
+
+
+/* =========================================================
+   COPY TRANSLATION
+========================================================= */
+
+async function copyTranslation() {
+    const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    const copyButton = document.getElementById("copyButton");
+
+    if (!result || !result.textContent.trim()) return;
+
+    const translation = result.textContent.trim();
+
+    if (
+        translation === "ستظهر الترجمة هنا..." ||
+        translation === "جاري الترجمة..."
+    ) {
+        return;
+    }
+
+    try {
+        if (navigator.clipboard && window.isSecureContext) {
+            await navigator.clipboard.writeText(translation);
+        } else {
+            const temporary = document.createElement("textarea");
+            temporary.value = translation;
+            temporary.style.position = "fixed";
+            temporary.style.opacity = "0";
+
+            document.body.appendChild(temporary);
+            temporary.select();
+
+            const copied = document.execCommand("copy");
+            temporary.remove();
+
+            if (!copied) {
+                throw new Error("Copy failed");
+            }
+        }
+
+        if (status) {
+            status.textContent = "تم نسخ الترجمة بنجاح";
+        }
+
+        if (copyButton) {
+            copyButton.textContent = "تم النسخ ✓";
+
+            setTimeout(function () {
+                copyButton.textContent = "نسخ الترجمة";
+            }, 1500);
+        }
+    } catch (error) {
+        console.error("SOVT Copy Error:", error);
+
+        if (status) {
+            status.textContent = "تعذر نسخ الترجمة.";
+        }
+    }
+}
 
 
 /* =========================================================
@@ -1124,21 +1119,12 @@ window.SOVT = {
 ========================================================= */
 
 async function translateText() {
-
-    const textElement =
-        document.getElementById("text");
-
-    const sourceElement =
-        document.getElementById("source");
-
-    const targetElement =
-        document.getElementById("target");
-
-    const result =
-        document.getElementById("result");
-
-    const status =
-        document.getElementById("status");
+    const textElement = document.getElementById("text");
+    const sourceElement = document.getElementById("source");
+    const targetElement = document.getElementById("target");
+    const result = document.getElementById("result");
+    const status = document.getElementById("status");
+    const translateButton = document.getElementById("translateButton");
 
     if (
         !textElement ||
@@ -1147,201 +1133,143 @@ async function translateText() {
         !result ||
         !status
     ) {
-
         return;
-
     }
 
+    const text = textElement.value.trim();
+    const source = sourceElement.value;
+    const target = targetElement.value;
 
-    const text =
-        textElement.value.trim();
-
-    const source =
-        sourceElement.value;
-
-    const target =
-        targetElement.value;
-
+    setCopyEnabled(false);
 
     if (!text) {
-
-        result.textContent =
-            "اكتب نصًا أولًا.";
-
-        status.textContent =
-            "";
-
+        result.textContent = "اكتب نصًا أولًا.";
+        status.textContent = "";
         return;
-
     }
 
+    if (source === target) {
+        result.textContent = "اختر لغتين مختلفتين.";
+        status.textContent = "";
+        return;
+    }
 
-    result.textContent =
-        "جاري الترجمة...";
+    result.textContent = "جاري الترجمة...";
+    status.textContent = "";
 
-    status.textContent =
-        "";
-
+    if (translateButton) {
+        translateButton.disabled = true;
+        translateButton.textContent = "جاري الترجمة...";
+    }
 
     try {
-
         if (
             !window.translator ||
             typeof window.translator.translate !== "function"
         ) {
-
-            throw new Error(
-                "Translator engine is not loaded."
-            );
-
+            throw new Error("Translator engine is not loaded.");
         }
 
-
-        const data =
-            await window.SOVT.translate(
-                text,
-                source,
-                target
-            );
-
-
-        if (
-            data &&
-            data.success &&
-            data.type === "exact"
-        ) {
-
-            result.textContent =
-                data.translations.join(" / ");
-
-            status.textContent =
-                "تمت الترجمة من قاموس SOVT";
-
-            return;
-
-        }
-
-
-        if (
-            data &&
-            data.success &&
-            data.type === "external"
-        ) {
-
-            result.textContent =
-                data.translations.join(" / ");
-
-            status.textContent =
-                "تمت الترجمة خارجيًا";
-
-            return;
-
-        }
-
-
-        if (
-            data &&
-            data.success &&
-            data.type === "partial"
-        ) {
-
-            const translations =
-                data.translations
-                    .map(function (item) {
-
-                        return item.translations
-                            .join(" / ");
-
-                    })
-                    .join(" | ");
-
-
-            result.textContent =
-                translations;
-
-            status.textContent =
-                "تم العثور على أجزاء من النص";
-
-            return;
-
-        }
-
-
-        if (
-            data &&
-            data.type === "external_error"
-        ) {
-
-            result.textContent =
-                "تعذر الحصول على الترجمة الخارجية.";
-
-            status.textContent =
-                "External Translation Error";
-
-            return;
-
-        }
-
-
-        if (
-            data &&
-            data.type === "dictionary_error"
-        ) {
-
-            result.textContent =
-                "تعذر تحميل قاموس SOVT.";
-
-            status.textContent =
-                "Dictionary Error";
-
-            return;
-
-        }
-
-
-        result.textContent =
-            "لم نجد ترجمة لهذا النص.";
-
-        status.textContent =
-            "غير موجود";
-
-    }
-
-
-    catch (error) {
-
-        console.error(
-            "SOVT Translation Error:",
-            error
+        const data = await window.SOVT.translate(
+            text,
+            source,
+            target
         );
 
+        if (!data || !data.success) {
+            if (data?.type === "external_error") {
+                result.textContent = "تعذر الحصول على الترجمة.";
+                status.textContent = "Translation Error";
+                return;
+            }
 
-        result.textContent =
-            "تعذر تشغيل نظام الترجمة.";
+            if (data?.type === "dictionary_error") {
+                result.textContent = "تعذر تحميل قاموس SOVT.";
+                status.textContent = "Dictionary Error";
+                return;
+            }
 
-        status.textContent =
-            error.message || "Translation Error";
+            result.textContent = data?.message || "لم نجد ترجمة لهذا النص.";
+            status.textContent = "لم تكتمل الترجمة";
+            return;
+        }
 
+        const translation = getTranslationText(data);
+
+        if (!translation) {
+            result.textContent = "لم يتم إرجاع نص الترجمة.";
+            status.textContent = "Empty Translation";
+            return;
+        }
+
+        result.textContent = translation;
+        setCopyEnabled(true);
+
+        const translationSource = (
+            data.translationSource ||
+            data.sourceType ||
+            ""
+        ).toLowerCase();
+
+        const provider = (
+            data.provider ||
+            ""
+        ).toUpperCase();
+
+        if (
+            data.type === "exact" ||
+            translationSource === "dictionary" ||
+            data.dictionary
+        ) {
+            status.textContent = "تمت الترجمة من قاموس SOVT";
+        } else if (
+            provider === "SOVT_AI" ||
+            translationSource === "ai"
+        ) {
+            status.textContent = data.status || "تمت الترجمة بواسطة SOVT AI";
+        } else if (data.type === "partial") {
+            status.textContent = "تم العثور على أجزاء من النص";
+        } else {
+            status.textContent = data.status || "تمت الترجمة عبر SOVT";
+        }
+
+        if (data.cached) {
+            status.textContent += " · من الذاكرة المؤقتة";
+        }
+
+    } catch (error) {
+        console.error("SOVT Translation Error:", error);
+
+        result.textContent = "تعذر تشغيل نظام الترجمة.";
+        status.textContent = error.message || "Translation Error";
+        setCopyEnabled(false);
+
+    } finally {
+        if (translateButton) {
+            translateButton.disabled = false;
+            translateButton.textContent = "ترجمة";
+        }
     }
-
 }
 
 
-document.addEventListener(
-    "keydown",
-    function (event) {
+/* =========================================================
+   KEYBOARD + INITIALIZATION
+========================================================= */
 
-        if (event.key === "Escape") {
-
-            closeMenu();
-
-        }
-
+document.addEventListener("keydown", function (event) {
+    if (event.key === "Escape") {
+        closeMenu();
     }
-);
-
+});
 
 buildAuthMenu();
+
+window.addEventListener("storage", function (event) {
+    if (event.key === "itachi_logged_in") {
+        buildAuthMenu();
+    }
+});
 
 </script>
 
@@ -1351,40 +1279,36 @@ buildAuthMenu();
 ========================= -->
 
 <script>
+window.addEventListener("load", function () {
+    const script = document.createElement("script");
 
-window.addEventListener(
-    "load",
-    function () {
+    script.src = "js/auth.js";
 
-        const script =
-            document.createElement("script");
+    script.onload = function () {
+        console.log("SOVT auth.js loaded successfully.");
 
-        script.src =
-            "js/auth.js";
+        buildAuthMenu();
 
-        script.onload =
-            function () {
+        try {
+            if (
+                window.firebase &&
+                typeof window.firebase.auth === "function"
+            ) {
+                window.firebase.auth().onAuthStateChanged(function () {
+                    buildAuthMenu();
+                });
+            }
+        } catch (error) {
+            console.warn("SOVT auth listener:", error);
+        }
+    };
 
-                console.log(
-                    "SOVT auth.js loaded successfully."
-                );
+    script.onerror = function () {
+        console.warn("SOVT auth.js لم يتم تحميله.");
+    };
 
-            };
-
-        script.onerror =
-            function () {
-
-                console.warn(
-                    "SOVT auth.js لم يتم تحميله."
-                );
-
-            };
-
-        document.body.appendChild(script);
-
-    }
-);
-
+    document.body.appendChild(script);
+});
 </script>
 
 
@@ -1392,10 +1316,8 @@ window.addEventListener(
      SOVT TRANSLATOR
 ========================= -->
 
-<script
-    src="js/translator.js"
-></script>
+<script src="js/translator.js"></script>
 
 </body>
-
-    </html>
+</html>
+```
