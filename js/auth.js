@@ -5,7 +5,8 @@
  * Email + Google + GitHub
  * Email Verification
  * SOVT API Integration
- * Version 2.2.0
+ * Google Profile Picture Support
+ * Version 2.3.0
  */
 
 (function () {
@@ -16,7 +17,7 @@
     ================================= */
 
     const firebaseConfig = {
-        apiKey: "AIzaSyBvp1F7USxnwhbykdhJmcVdD8H2kap88Fk",
+        apiKey: "AIzaSyBvp1F7USxnwhbykdhJmcVdD8H2kap88",
         authDomain: "sovdix-48ea4.firebaseapp.com",
         projectId: "sovdix-48ea4",
         storageBucket: "sovdix-48ea4.firebasestorage.app",
@@ -33,8 +34,14 @@
 
     let firebaseApp = null;
     let firebaseAuth = null;
+
     let firebaseReady = false;
     let firebasePromise = null;
+
+    let authUnsubscribe = null;
+    let currentUser = null;
+
+    const authListeners = new Set();
 
     /* =================================
        FIREBASE SDK LOADER
@@ -93,6 +100,7 @@
     async function initializeFirebase() {
 
         if (firebaseReady && firebaseAuth) {
+
             return {
                 app: firebaseApp,
                 auth: firebaseAuth
@@ -159,7 +167,11 @@
 
                 firebaseReady = true;
 
-                console.log("SOVDIX AUTH V2.2.0: READY");
+                /* Internal Auth State Listener */
+
+                startInternalAuthListener();
+
+                console.log("SOVDIX AUTH V2.3.0: READY");
 
                 return {
                     app: firebaseApp,
@@ -182,6 +194,63 @@
         })();
 
         return firebasePromise;
+    }
+
+    /* =================================
+       INTERNAL AUTH STATE
+    ================================= */
+
+    function startInternalAuthListener() {
+
+        if (!firebaseAuth || authUnsubscribe) {
+            return;
+        }
+
+        authUnsubscribe = firebaseAuth.onAuthStateChanged(
+            async function (user) {
+
+                currentUser = user || null;
+
+                const info = getUserInfo(currentUser);
+
+                for (const callback of authListeners) {
+
+                    try {
+
+                        await callback(
+                            currentUser,
+                            info
+                        );
+
+                    } catch (error) {
+
+                        console.error(
+                            "SOVDIX AUTH LISTENER ERROR:",
+                            error
+                        );
+                    }
+                }
+            },
+
+            function (error) {
+
+                console.error(
+                    "SOVDIX AUTH STATE ERROR:",
+                    error
+                );
+
+                currentUser = null;
+
+                for (const callback of authListeners) {
+
+                    try {
+                        callback(null, null);
+                    } catch (callbackError) {
+                        console.error(callbackError);
+                    }
+                }
+            }
+        );
     }
 
     /* =================================
@@ -249,6 +318,10 @@
 
         await initializeFirebase();
 
+        if (firebaseAuth.currentUser !== undefined) {
+            return firebaseAuth.currentUser || null;
+        }
+
         return new Promise(function (resolve) {
 
             let unsubscribe = null;
@@ -292,7 +365,141 @@
     }
 
     /* =================================
-       SEND VERIFICATION EMAIL
+       USER INFORMATION
+    ================================= */
+
+    function getUserInfo(user) {
+
+        user = user || currentUser || (
+            firebaseAuth
+                ? firebaseAuth.currentUser
+                : null
+        );
+
+        if (!user) {
+            return null;
+        }
+
+        const providers = getProviderIds(user);
+
+        const googleProvider = providers.includes("google.com");
+
+        return {
+
+            uid: user.uid,
+
+            email: user.email || null,
+
+            displayName: user.displayName || null,
+
+            photoURL: user.photoURL || null,
+
+            photoUrl: user.photoURL || null,
+
+            emailVerified: user.emailVerified === true,
+
+            providers: providers,
+
+            isGoogleAccount: googleProvider,
+
+            canAccess: canAccess(user)
+
+        };
+    }
+
+    /* =================================
+       GET PROFILE
+    ================================= */
+
+    async function getProfile() {
+
+        await initializeFirebase();
+
+        const user = await getCurrentUser();
+
+        if (!user) {
+            return null;
+        }
+
+        return getUserInfo(user);
+    }
+
+    /* =================================
+       GET PROFILE PICTURE
+    ================================= */
+
+    async function getProfilePicture() {
+
+        const profile = await getProfile();
+
+        if (!profile) {
+            return null;
+        }
+
+        return profile.photoURL || null;
+    }
+
+    /* =================================
+       REFRESH USER
+    ================================= */
+
+    async function refreshUser() {
+
+        await initializeFirebase();
+
+        const user = firebaseAuth.currentUser;
+
+        if (!user) {
+            currentUser = null;
+            return null;
+        }
+
+        await user.reload();
+
+        const refreshedUser = firebaseAuth.currentUser;
+
+        currentUser = refreshedUser || null;
+
+        return refreshedUser;
+    }
+
+    /* =================================
+       UPDATE PROFILE
+    ================================= */
+
+    async function updateProfile(data = {}) {
+
+        await initializeFirebase();
+
+        const user = firebaseAuth.currentUser;
+
+        if (!user) {
+            throw new Error("يجب تسجيل الدخول أولًا.");
+        }
+
+        const updates = {};
+
+        if (typeof data.displayName === "string") {
+            updates.displayName = data.displayName.trim();
+        }
+
+        if (typeof data.photoURL === "string") {
+            updates.photoURL = data.photoURL.trim();
+        }
+
+        if (Object.keys(updates).length) {
+            await user.updateProfile(updates);
+        }
+
+        await user.reload();
+
+        currentUser = firebaseAuth.currentUser;
+
+        return getUserInfo(currentUser);
+    }
+
+    /* =================================
+       EMAIL VERIFICATION
     ================================= */
 
     async function sendVerificationEmail(user) {
@@ -344,50 +551,25 @@
 
         await user.reload();
 
-        const currentUser = firebaseAuth.currentUser;
+        const current = firebaseAuth.currentUser;
 
-        if (!currentUser) {
+        if (!current) {
             throw new Error("تعذر العثور على الحساب.");
         }
 
-        if (currentUser.emailVerified) {
+        if (current.emailVerified) {
             return {
                 success: true,
                 alreadyVerified: true
             };
         }
 
-        await currentUser.sendEmailVerification();
+        await current.sendEmailVerification();
 
         return {
             success: true,
             message: "تمت إعادة إرسال رسالة التحقق."
         };
-    }
-
-    /* =================================
-       REFRESH USER
-    ================================= */
-
-    async function refreshUser() {
-
-        await initializeFirebase();
-
-        const user = firebaseAuth.currentUser;
-
-        if (!user) {
-            return null;
-        }
-
-        await user.reload();
-
-        const refreshedUser = firebaseAuth.currentUser;
-
-        if (refreshedUser) {
-            await refreshedUser.getIdToken(true);
-        }
-
-        return refreshedUser;
     }
 
     /* =================================
@@ -437,7 +619,6 @@
             await user.updateProfile({
                 displayName: cleanUsername
             });
-
         }
 
         await sendVerificationEmail(user);
@@ -463,7 +644,9 @@
 
         await result.user.reload();
 
-        return firebaseAuth.currentUser;
+        currentUser = firebaseAuth.currentUser;
+
+        return currentUser;
     }
 
     /* =================================
@@ -478,6 +661,8 @@
             await firebaseAuth.signInWithPopup(
                 window.SOVTGoogleProvider
             );
+
+        currentUser = result.user;
 
         return result.user;
     }
@@ -495,6 +680,8 @@
                 window.SOVTGitHubProvider
             );
 
+        currentUser = result.user;
+
         return result.user;
     }
 
@@ -507,6 +694,8 @@
         await initializeFirebase();
 
         await firebaseAuth.signOut();
+
+        currentUser = null;
 
         return {
             success: true,
@@ -522,82 +711,33 @@
 
         await initializeFirebase();
 
-        return firebaseAuth.onAuthStateChanged(
-            async function (user) {
-
-                let current = user || null;
-
-                if (current) {
-
-                    try {
-
-                        await current.reload();
-
-                        current = firebaseAuth.currentUser || current;
-
-                    } catch (error) {
-
-                        console.error(
-                            "SOVDIX USER REFRESH ERROR:",
-                            error
-                        );
-                    }
-                }
-
-                if (typeof callback === "function") {
-
-                    try {
-
-                        await callback(current);
-
-                    } catch (error) {
-
-                        console.error(
-                            "SOVDIX AUTH CALLBACK ERROR:",
-                            error
-                        );
-                    }
-                }
-            },
-
-            function (error) {
-
-                console.error(
-                    "SOVDIX AUTH STATE ERROR:",
-                    error
-                );
-
-                if (typeof callback === "function") {
-                    callback(null);
-                }
-            }
-        );
-    }
-
-    /* =================================
-       USER INFORMATION
-    ================================= */
-
-    function getUserInfo(user) {
-
-        user = user || (
-            firebaseAuth
-                ? firebaseAuth.currentUser
-                : null
-        );
-
-        if (!user) {
-            return null;
+        if (typeof callback !== "function") {
+            throw new Error("يجب توفير دالة متابعة.");
         }
 
-        return {
-            uid: user.uid,
-            email: user.email || null,
-            displayName: user.displayName || null,
-            photoURL: user.photoURL || null,
-            emailVerified: user.emailVerified === true,
-            providers: getProviderIds(user),
-            canAccess: canAccess(user)
+        authListeners.add(callback);
+
+        const user = firebaseAuth.currentUser || null;
+
+        currentUser = user;
+
+        try {
+
+            await callback(
+                user,
+                getUserInfo(user)
+            );
+
+        } catch (error) {
+
+            console.error(
+                "SOVDIX AUTH CALLBACK ERROR:",
+                error
+            );
+        }
+
+        return function unsubscribe() {
+            authListeners.delete(callback);
         };
     }
 
@@ -684,7 +824,7 @@
 
     window.SOVTFirebase = {
 
-        version: "2.2.0",
+        version: "2.3.0",
 
         ready: ready,
 
@@ -693,6 +833,12 @@
         getIdToken: getIdToken,
 
         getUserInfo: getUserInfo,
+
+        getProfile: getProfile,
+
+        getProfilePicture: getProfilePicture,
+
+        updateProfile: updateProfile,
 
         registerWithEmail: registerWithEmail,
 
