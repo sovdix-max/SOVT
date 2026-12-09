@@ -17,7 +17,7 @@
     ================================= */
 
     const firebaseConfig = {
-        apiKey: "AIzaSyBvp1F7USxnwhbykdhJmcVdD8H2kap88",
+        apiKey: "AIzaSyBvp1F7USxnwhbykdhJmcVdD8H2kap88Fk",
         authDomain: "sovdix-48ea4.firebaseapp.com",
         projectId: "sovdix-48ea4",
         storageBucket: "sovdix-48ea4.firebasestorage.app",
