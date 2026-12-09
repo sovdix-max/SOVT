@@ -508,10 +508,7 @@
 <header>
     <div class="brand">
         <div class="itachi-logo" title="SOVT">
-            <img
-                src="images/itachi_logo.png"
-                alt="SOVT"
-            >
+            <img src="images/itachi_logo.png" alt="SOVT">
         </div>
 
         <div class="logo">SOVT</div>
@@ -560,10 +557,7 @@
     <div class="menu-header">
         <div class="menu-brand">
             <div class="menu-brand-logo">
-                <img
-                    src="images/itachi_logo.png"
-                    alt="SOVT"
-                >
+                <img src="images/itachi_logo.png" alt="SOVT">
             </div>
 
             <div>
@@ -592,51 +586,27 @@
     </div>
 
     <div class="menu-links">
-        <button
-            class="menu-link"
-            type="button"
-            onclick="goTo('index.html')"
-        >
+        <button class="menu-link" type="button" onclick="goTo('index.html')">
             <span>الرئيسية</span>
         </button>
 
-        <button
-            class="menu-link"
-            type="button"
-            onclick="goTo('login.html')"
-        >
+        <button class="menu-link" type="button" onclick="goTo('login.html')">
             <span>تسجيل الدخول</span>
         </button>
 
-        <button
-            class="menu-link"
-            type="button"
-            onclick="goTo('register.html')"
-        >
+        <button class="menu-link" type="button" onclick="goTo('register.html')">
             <span>إنشاء حساب</span>
         </button>
 
-        <button
-            class="menu-link"
-            type="button"
-            onclick="protectedPage('profile.html')"
-        >
+        <button class="menu-link" type="button" onclick="protectedPage('profile.html')">
             <span>الملف الشخصي</span>
         </button>
 
-        <button
-            class="menu-link"
-            type="button"
-            onclick="protectedPage('dashboard.html')"
-        >
+        <button class="menu-link" type="button" onclick="protectedPage('dashboard.html')">
             <span>لوحة التحكم</span>
         </button>
 
-        <button
-            class="menu-link"
-            type="button"
-            onclick="protectedPage('settings.html')"
-        >
+        <button class="menu-link" type="button" onclick="protectedPage('settings.html')">
             <span>الإعدادات</span>
         </button>
 
@@ -751,40 +721,19 @@ function closeMenu() {
 
 
 /* =========================================================
-   AUTHENTICATION
+   FIREBASE AUTH STATE
 ========================================================= */
 
+let sovtCurrentUser = null;
+let sovtAuthReady = false;
+let sovtAuthUnsubscribe = null;
+
 function isLoggedIn() {
-    return localStorage.getItem("itachi_logged_in") === "true";
+    return !!sovtCurrentUser;
 }
 
 function getCurrentSOVTUser() {
-    try {
-        if (
-            window.SOVTFirebase &&
-            window.SOVTFirebase.currentUser
-        ) {
-            return window.SOVTFirebase.currentUser;
-        }
-
-        if (
-            window.SOVTFirebase &&
-            typeof window.SOVTFirebase.getCurrentUser === "function"
-        ) {
-            return window.SOVTFirebase.getCurrentUser();
-        }
-
-        if (
-            window.firebase &&
-            typeof window.firebase.auth === "function"
-        ) {
-            return window.firebase.auth().currentUser;
-        }
-    } catch (error) {
-        console.warn("SOVT user lookup:", error);
-    }
-
-    return null;
+    return sovtCurrentUser;
 }
 
 function getDefaultAvatar() {
@@ -797,12 +746,20 @@ function getDefaultAvatar() {
     `);
 }
 
+
+/* =========================================================
+   GOOGLE PROFILE PHOTO
+========================================================= */
+
 function updateAccountButton() {
     const loginButton = document.getElementById("loginButton");
 
     if (!loginButton) return;
 
-    if (!isLoggedIn()) {
+    const user = getCurrentSOVTUser();
+
+    if (!user) {
+        loginButton.replaceChildren();
         loginButton.textContent = "تسجيل الدخول";
         loginButton.title = "تسجيل الدخول";
         loginButton.setAttribute("aria-label", "تسجيل الدخول");
@@ -810,12 +767,12 @@ function updateAccountButton() {
         return;
     }
 
-    const user = getCurrentSOVTUser();
-    const photoURL = user?.photoURL || user?.photoUrl || "";
+    const photoURL = user.photoURL || user.photoUrl || "";
 
-    loginButton.innerHTML = "";
+    loginButton.replaceChildren();
 
     const avatar = document.createElement("img");
+
     avatar.className = "account-avatar";
     avatar.alt = "صورة الحساب";
     avatar.src = photoURL || getDefaultAvatar();
@@ -827,13 +784,18 @@ function updateAccountButton() {
 
     loginButton.appendChild(avatar);
 
-    loginButton.title = "الملف الشخصي";
+    loginButton.title = user.displayName || "الملف الشخصي";
     loginButton.setAttribute("aria-label", "الملف الشخصي");
 
     loginButton.onclick = function () {
         window.location.href = "profile.html";
     };
 }
+
+
+/* =========================================================
+   AUTH MENU
+========================================================= */
 
 function protectedPage(page) {
     if (isLoggedIn()) {
@@ -907,6 +869,52 @@ function buildAuthMenu() {
     }
 }
 
+
+/* =========================================================
+   CONNECT TO SOVTFirebase
+========================================================= */
+
+function initializeSOVTAuth() {
+    if (
+        !window.SOVTFirebase ||
+        typeof window.SOVTFirebase.listenAuthState !== "function"
+    ) {
+        console.warn("SOVTFirebase listener is not available.");
+        return false;
+    }
+
+    try {
+        if (typeof sovtAuthUnsubscribe === "function") {
+            sovtAuthUnsubscribe();
+        }
+
+        sovtAuthUnsubscribe = window.SOVTFirebase.listenAuthState(
+            function (user, info) {
+                sovtCurrentUser = user || null;
+                sovtAuthReady = true;
+
+                buildAuthMenu();
+
+                console.log(
+                    "SOVT Auth State:",
+                    sovtCurrentUser ? "Logged in" : "Logged out"
+                );
+            }
+        );
+
+        return true;
+
+    } catch (error) {
+        console.error("SOVT Auth Initialization Error:", error);
+        return false;
+    }
+}
+
+
+/* =========================================================
+   LOGOUT
+========================================================= */
+
 async function logout() {
     try {
         if (
@@ -915,14 +923,19 @@ async function logout() {
         ) {
             await window.SOVTFirebase.logout();
         } else {
-            localStorage.removeItem("itachi_logged_in");
+            console.error("SOVTFirebase logout is unavailable.");
+            return;
         }
+
+        sovtCurrentUser = null;
+        buildAuthMenu();
+
+        window.location.href = "index.html";
+
     } catch (error) {
         console.error("SOVT Logout Error:", error);
-        localStorage.removeItem("itachi_logged_in");
+        alert("تعذر تسجيل الخروج. حاول مرة أخرى.");
     }
-
-    window.location.href = "index.html";
 }
 
 
@@ -937,6 +950,7 @@ function swapLanguages() {
     if (!source || !target) return;
 
     const oldSource = source.value;
+
     source.value = target.value;
     target.value = oldSource;
 }
@@ -1078,6 +1092,7 @@ async function copyTranslation() {
             await navigator.clipboard.writeText(translation);
         } else {
             const temporary = document.createElement("textarea");
+
             temporary.value = translation;
             temporary.style.position = "fixed";
             temporary.style.opacity = "0";
@@ -1086,6 +1101,7 @@ async function copyTranslation() {
             temporary.select();
 
             const copied = document.execCommand("copy");
+
             temporary.remove();
 
             if (!copied) {
@@ -1104,6 +1120,7 @@ async function copyTranslation() {
                 copyButton.textContent = "نسخ الترجمة";
             }, 1500);
         }
+
     } catch (error) {
         console.error("SOVT Copy Error:", error);
 
@@ -1242,6 +1259,7 @@ async function translateText() {
 
         result.textContent = "تعذر تشغيل نظام الترجمة.";
         status.textContent = error.message || "Translation Error";
+
         setCopyEnabled(false);
 
     } finally {
@@ -1265,21 +1283,12 @@ document.addEventListener("keydown", function (event) {
 
 buildAuthMenu();
 
-window.addEventListener("storage", function (event) {
-    if (event.key === "itachi_logged_in") {
-        buildAuthMenu();
-    }
-});
 
-</script>
+/* =========================================================
+   LOAD AUTH.JS
+========================================================= */
 
-
-<!-- =========================
-     AUTH.JS — FIREBASE
-========================= -->
-
-<script>
-window.addEventListener("load", function () {
+function loadSOVTAuth() {
     const script = document.createElement("script");
 
     script.src = "js/auth.js";
@@ -1287,28 +1296,26 @@ window.addEventListener("load", function () {
     script.onload = function () {
         console.log("SOVT auth.js loaded successfully.");
 
-        buildAuthMenu();
+        const initialized = initializeSOVTAuth();
 
-        try {
-            if (
-                window.firebase &&
-                typeof window.firebase.auth === "function"
-            ) {
-                window.firebase.auth().onAuthStateChanged(function () {
-                    buildAuthMenu();
-                });
-            }
-        } catch (error) {
-            console.warn("SOVT auth listener:", error);
+        if (!initialized) {
+            console.warn("SOVT Firebase authentication was not initialized.");
         }
     };
 
     script.onerror = function () {
-        console.warn("SOVT auth.js لم يتم تحميله.");
+        console.error("SOVT auth.js failed to load.");
     };
 
     document.body.appendChild(script);
-});
+}
+
+if (document.readyState === "complete") {
+    loadSOVTAuth();
+} else {
+    window.addEventListener("load", loadSOVTAuth, { once: true });
+}
+
 </script>
 
 
